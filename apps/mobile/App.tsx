@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 type Tab = 'home' | 'live' | 'profile';
 
@@ -31,7 +31,7 @@ export default function App(): React.JSX.Element {
       ) : (
         <RoomsScreen onSelectRoom={setSelectedRoom} />
       ))}
-      {activeTab === 'profile' && <EmptyScreen title="Your profile" body="Your profile space is coming next." />}
+      {activeTab === 'profile' && <ProfileScreen />}
       <TabBar activeTab={activeTab} onSelect={handleTabSelect} />
     </SafeAreaView>
   );
@@ -84,9 +84,37 @@ function EmptyScreen({ title, body }: { title: string; body: string }): React.JS
   );
 }
 
+function ProfileScreen(): React.JSX.Element {
+  const [displayName, setDisplayName] = useState('Live Social user');
+  const [savedName, setSavedName] = useState('Live Social user');
+
+  return (
+    <View style={styles.screen}>
+      <Text style={styles.eyebrow}>YOUR SPACE</Text>
+      <Text style={styles.emptyTitle}>Your profile</Text>
+      <View style={styles.profileAvatar}>
+        <Text style={styles.profileAvatarText}>{savedName.slice(0, 1).toUpperCase()}</Text>
+      </View>
+      <Text style={styles.profileLabel}>Display name</Text>
+      <TextInput
+        onChangeText={setDisplayName}
+        placeholder="Your name"
+        placeholderTextColor="#6f6b7d"
+        style={styles.roomInput}
+        value={displayName}
+      />
+      <Pressable onPress={() => setSavedName(displayName.trim() || 'Live Social user')} style={styles.joinButton}>
+        <Text style={styles.joinButtonText}>Profil speichern</Text>
+      </Pressable>
+      <Text style={styles.profileHint}>Dein Profil wird lokal gespeichert, bis Authentifizierung ergänzt wird.</Text>
+    </View>
+  );
+}
+
 function RoomsScreen({ onSelectRoom }: { onSelectRoom: (room: LiveRoom) => void }): React.JSX.Element {
   const [rooms, setRooms] = useState<LiveRoom[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [showCreate, setShowCreate] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -115,6 +143,20 @@ function RoomsScreen({ onSelectRoom }: { onSelectRoom: (room: LiveRoom) => void 
     };
   }, []);
 
+  if (showCreate) {
+    return (
+      <CreateRoomScreen
+        onCancel={() => setShowCreate(false)}
+        onCreated={(room) => {
+          setRooms((currentRooms) => [room, ...currentRooms]);
+          setState('ready');
+          setShowCreate(false);
+          onSelectRoom(room);
+        }}
+      />
+    );
+  }
+
   return (
     <View style={styles.screen}>
       <View style={styles.roomsHeader}>
@@ -122,9 +164,14 @@ function RoomsScreen({ onSelectRoom }: { onSelectRoom: (room: LiveRoom) => void 
           <Text style={styles.eyebrow}>LIVE NOW</Text>
           <Text style={styles.emptyTitle}>Live rooms</Text>
         </View>
-        <View style={styles.liveBadge}>
-          <View style={styles.smallStatusDot} />
-          <Text style={styles.liveBadgeText}>{rooms.length} rooms</Text>
+        <View style={styles.roomsActions}>
+          <View style={styles.liveBadge}>
+            <View style={styles.smallStatusDot} />
+            <Text style={styles.liveBadgeText}>{rooms.length} rooms</Text>
+          </View>
+          <Pressable accessibilityRole="button" onPress={() => setShowCreate(true)} style={styles.addRoomButton}>
+            <Text style={styles.addRoomButtonText}>＋</Text>
+          </Pressable>
         </View>
       </View>
 
@@ -138,6 +185,68 @@ function RoomsScreen({ onSelectRoom }: { onSelectRoom: (room: LiveRoom) => void 
       {state === 'ready' && rooms.map((room) => (
         <RoomCard key={room.id} room={room} onPress={() => onSelectRoom(room)} />
       ))}
+    </View>
+  );
+}
+
+function CreateRoomScreen({
+  onCancel,
+  onCreated,
+}: {
+  onCancel: () => void;
+  onCreated: (room: LiveRoom) => void;
+}): React.JSX.Element {
+  const [title, setTitle] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = (): void => {
+    if (!title.trim()) {
+      setError('Gib deinem Raum einen Titel.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+    fetch(`${API_URL}/rooms`, {
+      body: JSON.stringify({ title }),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Room creation failed');
+        }
+        return response.json() as Promise<LiveRoom>;
+      })
+      .then(onCreated)
+      .catch(() => {
+        setError('Der Raum konnte nicht erstellt werden. Läuft die API?');
+        setIsSubmitting(false);
+      });
+  };
+
+  return (
+    <View style={styles.screen}>
+      <Pressable accessibilityRole="button" onPress={onCancel} style={styles.backButton}>
+        <Text style={styles.backButtonText}>‹  Alle Räume</Text>
+      </Pressable>
+      <Text style={styles.eyebrow}>NEW ROOM</Text>
+      <Text style={styles.emptyTitle}>Start a room</Text>
+      <Text style={styles.emptyBody}>Gib deinem Gespräch einen Namen und lade andere dazu ein.</Text>
+      <TextInput
+        autoFocus
+        onChangeText={setTitle}
+        onSubmitEditing={handleSubmit}
+        placeholder="z. B. Evening lounge"
+        placeholderTextColor="#6f6b7d"
+        style={styles.roomInput}
+        value={title}
+      />
+      {error && <Text style={styles.formError}>{error}</Text>}
+      <Pressable disabled={isSubmitting} onPress={handleSubmit} style={styles.joinButton}>
+        <Text style={styles.joinButtonText}>{isSubmitting ? 'Wird erstellt…' : 'Raum starten'}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -368,6 +477,65 @@ const styles = StyleSheet.create({
     color: '#c0bccd',
     fontSize: 12,
     fontWeight: '600',
+  },
+  roomsActions: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  addRoomButton: {
+    alignItems: 'center',
+    backgroundColor: '#6c4df6',
+    borderRadius: 14,
+    height: 34,
+    justifyContent: 'center',
+    width: 34,
+  },
+  addRoomButtonText: {
+    color: '#ffffff',
+    fontSize: 20,
+    lineHeight: 22,
+  },
+  roomInput: {
+    backgroundColor: '#1a1922',
+    borderColor: '#4b4664',
+    borderRadius: 16,
+    borderWidth: 1,
+    color: '#f7f4ff',
+    fontSize: 16,
+    marginTop: 28,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+  },
+  formError: {
+    color: '#ff9a9a',
+    fontSize: 13,
+    marginTop: 10,
+  },
+  profileAvatar: {
+    alignItems: 'center',
+    backgroundColor: '#6c4df6',
+    borderRadius: 44,
+    height: 88,
+    justifyContent: 'center',
+    marginTop: 28,
+    width: 88,
+  },
+  profileAvatarText: {
+    color: '#ffffff',
+    fontSize: 34,
+    fontWeight: '700',
+  },
+  profileLabel: {
+    color: '#a6a2b8',
+    fontSize: 13,
+    marginTop: 28,
+  },
+  profileHint: {
+    color: '#6f6b7d',
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 18,
   },
   smallStatusDot: {
     backgroundColor: '#8ef0b1',
