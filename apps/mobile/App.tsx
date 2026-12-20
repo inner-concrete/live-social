@@ -1,8 +1,17 @@
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 
 type Tab = 'home' | 'live' | 'profile';
+
+type LiveRoom = {
+  id: string;
+  title: string;
+  viewerCount: number;
+  status: 'live';
+};
+
+const API_URL = 'http://localhost:3000';
 
 export default function App(): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<Tab>('home');
@@ -11,7 +20,7 @@ export default function App(): React.JSX.Element {
     <SafeAreaView style={styles.container}>
       <StatusBar style="light" />
       {activeTab === 'home' && <HomeScreen />}
-      {activeTab === 'live' && <EmptyScreen title="Live rooms" body="Live conversations will appear here." />}
+      {activeTab === 'live' && <RoomsScreen />}
       {activeTab === 'profile' && <EmptyScreen title="Your profile" body="Your profile space is coming next." />}
       <TabBar activeTab={activeTab} onSelect={setActiveTab} />
     </SafeAreaView>
@@ -61,6 +70,77 @@ function EmptyScreen({ title, body }: { title: string; body: string }): React.JS
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyBody}>{body}</Text>
       <Text style={styles.emptyHint}>This foundation is ready for the next feature.</Text>
+    </View>
+  );
+}
+
+function RoomsScreen(): React.JSX.Element {
+  const [rooms, setRooms] = useState<LiveRoom[]>([]);
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+
+  useEffect(() => {
+    let isMounted = true;
+
+    fetch(`${API_URL}/rooms`)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`Rooms request failed with ${response.status}`);
+        }
+        return response.json() as Promise<LiveRoom[]>;
+      })
+      .then((nextRooms) => {
+        if (isMounted) {
+          setRooms(nextRooms);
+          setState('ready');
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setState('error');
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.roomsHeader}>
+        <View>
+          <Text style={styles.eyebrow}>LIVE NOW</Text>
+          <Text style={styles.emptyTitle}>Live rooms</Text>
+        </View>
+        <View style={styles.liveBadge}>
+          <View style={styles.smallStatusDot} />
+          <Text style={styles.liveBadgeText}>{rooms.length} rooms</Text>
+        </View>
+      </View>
+
+      {state === 'loading' && <Text style={styles.emptyBody}>Loading live rooms…</Text>}
+      {state === 'error' && (
+        <View style={styles.messageCard}>
+          <Text style={styles.featureTitle}>API nicht erreichbar</Text>
+          <Text style={styles.featureBody}>Starte die NestJS-API mit `pnpm --filter @live-social/api start:dev`.</Text>
+        </View>
+      )}
+      {state === 'ready' && rooms.map((room) => <RoomCard key={room.id} room={room} />)}
+    </View>
+  );
+}
+
+function RoomCard({ room }: { room: LiveRoom }): React.JSX.Element {
+  return (
+    <View style={styles.roomCard}>
+      <View style={styles.roomThumbnail}>
+        <Text style={styles.roomThumbnailText}>LIVE</Text>
+      </View>
+      <View style={styles.roomDetails}>
+        <Text style={styles.roomTitle}>{room.title}</Text>
+        <Text style={styles.roomMeta}>{room.viewerCount} Zuschauer · gerade eben</Text>
+      </View>
+      <View style={styles.roomLiveDot} />
     </View>
   );
 }
@@ -224,6 +304,86 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 24,
     textAlign: 'center',
+  },
+  roomsHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 24,
+  },
+  liveBadge: {
+    alignItems: 'center',
+    backgroundColor: '#1a1922',
+    borderColor: '#292735',
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  liveBadgeText: {
+    color: '#c0bccd',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  smallStatusDot: {
+    backgroundColor: '#8ef0b1',
+    borderRadius: 4,
+    height: 8,
+    width: 8,
+  },
+  roomCard: {
+    alignItems: 'center',
+    backgroundColor: '#1a1922',
+    borderColor: '#292735',
+    borderRadius: 18,
+    borderWidth: 1,
+    flexDirection: 'row',
+    marginBottom: 12,
+    padding: 12,
+  },
+  roomThumbnail: {
+    alignItems: 'center',
+    backgroundColor: '#6c4df6',
+    borderRadius: 12,
+    height: 58,
+    justifyContent: 'center',
+    width: 58,
+  },
+  roomThumbnailText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  roomDetails: {
+    flex: 1,
+    marginLeft: 14,
+  },
+  roomTitle: {
+    color: '#f7f4ff',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  roomMeta: {
+    color: '#a6a2b8',
+    fontSize: 12,
+    marginTop: 5,
+  },
+  roomLiveDot: {
+    backgroundColor: '#8ef0b1',
+    borderRadius: 5,
+    height: 10,
+    marginRight: 4,
+    width: 10,
+  },
+  messageCard: {
+    backgroundColor: '#1a1922',
+    borderColor: '#6c4df6',
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 18,
   },
   tabBar: {
     backgroundColor: '#17161f',
