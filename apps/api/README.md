@@ -12,4 +12,5 @@ Die API enthält bewusst nur ein leeres NestJS-Modul. Externe Dienste und Secret
 werden erst nach den Produkt- und Datenmodellentscheidungen ergänzt.
 
 Der lokale Health-Check ist unter `GET /health` verfügbar und antwortet mit
-`{"service":"api","status":"ok"}`.
+`{"service":"api","status":"ok"}`. `GET /rooms` liefert derzeit zwei
+statische Live-Raum-Beispiele als Vorbereitung für die spätere Datenbankanbindung.
