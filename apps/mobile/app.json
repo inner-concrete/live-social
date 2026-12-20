@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "Live Social",
+    "slug": "live-social",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic"
+  }
+}

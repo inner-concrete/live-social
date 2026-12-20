@@ -1,0 +1,8 @@
+{
+  "name": "live-social",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "typecheck": "pnpm -r typecheck"
+  }
+}
