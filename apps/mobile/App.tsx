@@ -15,14 +15,24 @@ const API_URL = 'http://localhost:3000';
 
 export default function App(): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<Tab>('home');
+  const [selectedRoom, setSelectedRoom] = useState<LiveRoom | null>(null);
+
+  const handleTabSelect = (tab: Tab): void => {
+    setActiveTab(tab);
+    setSelectedRoom(null);
+  };
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="light" />
       {activeTab === 'home' && <HomeScreen />}
-      {activeTab === 'live' && <RoomsScreen />}
+      {activeTab === 'live' && (selectedRoom ? (
+        <RoomDetailScreen room={selectedRoom} onBack={() => setSelectedRoom(null)} />
+      ) : (
+        <RoomsScreen onSelectRoom={setSelectedRoom} />
+      ))}
       {activeTab === 'profile' && <EmptyScreen title="Your profile" body="Your profile space is coming next." />}
-      <TabBar activeTab={activeTab} onSelect={setActiveTab} />
+      <TabBar activeTab={activeTab} onSelect={handleTabSelect} />
     </SafeAreaView>
   );
 }
@@ -74,7 +84,7 @@ function EmptyScreen({ title, body }: { title: string; body: string }): React.JS
   );
 }
 
-function RoomsScreen(): React.JSX.Element {
+function RoomsScreen({ onSelectRoom }: { onSelectRoom: (room: LiveRoom) => void }): React.JSX.Element {
   const [rooms, setRooms] = useState<LiveRoom[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
 
@@ -125,14 +135,16 @@ function RoomsScreen(): React.JSX.Element {
           <Text style={styles.featureBody}>Starte die NestJS-API mit `pnpm --filter @live-social/api start:dev`.</Text>
         </View>
       )}
-      {state === 'ready' && rooms.map((room) => <RoomCard key={room.id} room={room} />)}
+      {state === 'ready' && rooms.map((room) => (
+        <RoomCard key={room.id} room={room} onPress={() => onSelectRoom(room)} />
+      ))}
     </View>
   );
 }
 
-function RoomCard({ room }: { room: LiveRoom }): React.JSX.Element {
+function RoomCard({ room, onPress }: { room: LiveRoom; onPress: () => void }): React.JSX.Element {
   return (
-    <View style={styles.roomCard}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.roomCard}>
       <View style={styles.roomThumbnail}>
         <Text style={styles.roomThumbnailText}>LIVE</Text>
       </View>
@@ -141,6 +153,36 @@ function RoomCard({ room }: { room: LiveRoom }): React.JSX.Element {
         <Text style={styles.roomMeta}>{room.viewerCount} Zuschauer · gerade eben</Text>
       </View>
       <View style={styles.roomLiveDot} />
+    </Pressable>
+  );
+}
+
+function RoomDetailScreen({ room, onBack }: { room: LiveRoom; onBack: () => void }): React.JSX.Element {
+  const [isJoined, setIsJoined] = useState(false);
+
+  return (
+    <View style={styles.screen}>
+      <Pressable accessibilityRole="button" onPress={onBack} style={styles.backButton}>
+        <Text style={styles.backButtonText}>‹  Alle Räume</Text>
+      </Pressable>
+      <View style={styles.detailHero}>
+        <Text style={styles.roomThumbnailText}>LIVE</Text>
+      </View>
+      <Text style={styles.eyebrow}>LIVE ROOM</Text>
+      <Text style={styles.detailTitle}>{room.title}</Text>
+      <Text style={styles.detailMeta}>{room.viewerCount} Zuschauer sind gerade dabei.</Text>
+      <View style={styles.detailDivider} />
+      <Text style={styles.detailDescription}>
+        Ein ruhiger Raum für echte Gespräche. Die Audio- und Videoebene kommt im nächsten Schritt.
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: isJoined }}
+        onPress={() => setIsJoined((current) => !current)}
+        style={[styles.joinButton, isJoined && styles.joinedButton]}
+      >
+        <Text style={styles.joinButtonText}>{isJoined ? 'Beigetreten' : 'Raum beitreten'}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -377,6 +419,61 @@ const styles = StyleSheet.create({
     height: 10,
     marginRight: 4,
     width: 10,
+  },
+  backButton: {
+    alignSelf: 'flex-start',
+    marginBottom: 24,
+    paddingVertical: 6,
+  },
+  backButtonText: {
+    color: '#b8aaff',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  detailHero: {
+    alignItems: 'center',
+    backgroundColor: '#6c4df6',
+    borderRadius: 28,
+    height: 180,
+    justifyContent: 'center',
+    marginBottom: 24,
+  },
+  detailTitle: {
+    color: '#f7f4ff',
+    fontSize: 30,
+    fontWeight: '700',
+    letterSpacing: -0.6,
+    marginTop: 8,
+  },
+  detailMeta: {
+    color: '#a6a2b8',
+    fontSize: 14,
+    marginTop: 10,
+  },
+  detailDivider: {
+    backgroundColor: '#292735',
+    height: 1,
+    marginVertical: 24,
+  },
+  detailDescription: {
+    color: '#c0bccd',
+    fontSize: 16,
+    lineHeight: 24,
+  },
+  joinButton: {
+    alignItems: 'center',
+    backgroundColor: '#6c4df6',
+    borderRadius: 16,
+    marginTop: 28,
+    paddingVertical: 15,
+  },
+  joinedButton: {
+    backgroundColor: '#2b8c59',
+  },
+  joinButtonText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
   },
   messageCard: {
     backgroundColor: '#1a1922',
